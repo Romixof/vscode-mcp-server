@@ -18,8 +18,16 @@ interface SpokeRecord {
 }
 
 export function slugFolderName(raw: string): string {
-	const slug = raw.normalize('NFC').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/g, '');
-	return slug || 'window';
+	const dashed = trimDashes(raw.normalize('NFC').toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+	return trimDashes(dashed.slice(0, 24)) || 'window';
+}
+
+function trimDashes(s: string): string {
+	let start = 0;
+	let end = s.length;
+	while (start < end && s[start] === '-') { start++; }
+	while (end > start && s[end - 1] === '-') { end--; }
+	return s.slice(start, end);
 }
 
 function uniquify(proposed: string, taken: Set<string>): string {
