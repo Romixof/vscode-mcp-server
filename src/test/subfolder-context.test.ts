@@ -189,9 +189,9 @@ suite('per-subfolder topic context', () => {
 
 suite('v24 guide rules', () => {
 
-        test('the workflow re-anchors on every user message, compact by default', () => {
+        test('the workflow bootstraps once per conversation, compact by default', () => {
                 const rules = agentInstructions.resolveAgentInstructions();
-                assert.ok(/EVERY user message opens with session_bootstrap_code\(\)/.test(rules), `rule 1 re-anchors each message: ${rules.slice(0, 600)}`);                                assert.ok(/default mode="compact"/.test(rules), `compact is the default: ${rules.slice(0, 600)}`);
+                assert.ok(/session_bootstrap_code\(\) ONCE per conversation/.test(rules), `rule 1 bootstraps once: ${rules.slice(0, 600)}`);                                assert.ok(/default mode="compact"/.test(rules), `compact is the default: ${rules.slice(0, 600)}`);
                                 assert.ok(/Escalate ONLY if the task needs more: mode="full"/.test(rules), `full is the opt-in escalation: ${rules.slice(0, 600)}`);
                 assert.ok(/subfolder="/.test(rules), `rule 1 teaches the topic subfolder: ${rules.slice(0, 600)}`);
         });
@@ -203,7 +203,7 @@ suite('v24 guide rules', () => {
                 assert.ok(/session_end_code\(summary/.test(rules), `finished work still closes with session_end_code: ${rules.slice(0, 1200)}`);
         });
 
-        test('the guide version moved to 25', () => {
-                assert.strictEqual(agentInstructions.AGENT_INSTRUCTIONS_VERSION, '27');
+        test('the guide version moved to 28', () => {
+                assert.strictEqual(agentInstructions.AGENT_INSTRUCTIONS_VERSION, '28');
         });
 });

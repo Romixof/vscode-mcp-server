@@ -139,14 +139,14 @@ suite('session_bootstrap_code relay (action="call")', () => {
                 assert.ok(text(result).includes('TOOL INDEX'), 'plain bootstrap still serves the guide');
         });
 
-        test('compact re-anchor re-runs every message but never the full bootstrap (anti-loop)', async () => {
+        test('compact anchor asks for no re-run and never the full bootstrap (anti-loop)', async () => {
                 const server = newServer();
                 const result = await call('session_bootstrap_code', { mode: 'compact' }, server);
                 const out = text(result);
                 assert.ok(!/call session_bootstrap_code\(\) with no arguments/.test(out),
                         `compact still advertises the full re-anchor that caused ~20 loops: ${out}`);
-                assert.ok(/re-run on each new user message/i.test(out),
-                        `compact must teach the per-message re-anchor: ${out}`);
+                assert.ok(/do not re-run this anchor on later messages/i.test(out),
+                        `compact must not ask for a bootstrap per message: ${out}`);
 
                 assert.ok(/action="call"/.test(out), `compact must teach the relay: ${out}`);
         });

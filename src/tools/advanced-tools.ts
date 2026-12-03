@@ -255,7 +255,7 @@ export function registerSessionBootstrapTool(server: McpServer, guideOverride?: 
                 'session_bootstrap_code',
                 `Context anchor: memory, layout, skills, agent guide.
 
-CALL ON EVERY USER MESSAGE — no context survives between messages. Default mode="compact": state only; escalate to mode="full" just for memory/layout/skills/guide.
+Bootstrap ONCE per conversation, only when the task needs saved state; a small task goes straight to action="call". Default mode="compact": state only; mode="full" adds memory/layout/skills/guide.
 
 TOPIC: subfolder="<path>" loads THAT topic's memory, state and log.
 
@@ -297,7 +297,7 @@ RELAY: action="call" runs any unlisted tool by name — every tool in the index,
                                 // not null — so a plain ?? would serve an empty section. Treat
                                 // any blank read the same as a missing file.
                                 parts.push(state && state.trim() ? state : '*No workspace state recorded yet — record one with workspace_state_code(action="write", …).*');
-                                parts.push(`\n\nThis compact anchor is what you re-run on each new user message — the light default. It ran no other tool. Full memory/layout/skills/guide: a second call with mode="full" when the task needs them. If a tool you need is not in your callable list, run it through the relay: session_bootstrap_code(action="call", tool="<name>", args={...}) — it works for every tool in the index (edit_file_code and replace_lines_code included), and there is no limit on how many calls you make.`);
+                                parts.push(`\n\nDo not re-run this anchor on later messages unless you no longer have it. It ran no other tool. Full memory/layout/skills/guide: a second call with mode="full" when the task needs them. If a tool you need is not in your callable list, run it through the relay: session_bootstrap_code(action="call", tool="<name>", args={...}) — it works for every tool in the index (edit_file_code and replace_lines_code included), and there is no limit on how many calls you make.`);
                                 return { content: [{ type: 'text', text: parts.join('\n') }] };
                         }
                         if (memory) {

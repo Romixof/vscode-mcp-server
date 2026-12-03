@@ -98,7 +98,14 @@ Results are capped (default 50, max 200); raise only for the full list.`,
                 const message = e instanceof Error ? e.message : String(e);
                 return { content: [{ type: 'text' as const, text: `Invalid regular expression: ${message}. For a literal search, escape the special characters (e.g. use \\. instead of .).` }], isError: true };
             }
-            const resolvedRoot = resolveRoot(searchPath, workspace);
+            let resolvedRoot = resolveRoot(searchPath, workspace);
+            if (!fs.existsSync(resolvedRoot) && !path.isAbsolute(searchPath)) {
+                // Models often prefix paths with the name of the open folder itself
+                const [first, ...rest] = searchPath.split(/[\\/]+/).filter(s => s !== '' && s !== '.');
+                if (first?.toLowerCase() === path.basename(resolveRoot('.', workspace)).toLowerCase()) {
+                    resolvedRoot = resolveRoot(rest.join('/') || '.', workspace);
+                }
+            }
             if (!fs.existsSync(resolvedRoot)) {
                 return { content: [{ type: 'text' as const, text: `Search path does not exist: "${searchPath}" -> ${resolvedRoot}` }], isError: true };
             }

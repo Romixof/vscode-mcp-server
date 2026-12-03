@@ -177,7 +177,7 @@ export async function loadAllMemory(workspace?: string, subfolder?: string): Pro
 }
 
 export function registerMemoryTools(server: McpServer): void {
-        server.tool('memory_load_code', `Loads persistent memory: global (~/Mammouth/MEMORY.md), project ({workspaceName}_MEMORY.md) and the workspace state snapshot. WHEN TO USE: every user message when session_bootstrap_code is not callable — no context survives between messages. Prefer session_bootstrap_code (context + layout + skills).
+        server.tool('memory_load_code', `Loads persistent memory: global (~/Mammouth/MEMORY.md), project ({workspaceName}_MEMORY.md) and the workspace state snapshot. WHEN TO USE: once per conversation when session_bootstrap_code is not callable and the task needs saved memory. Prefer session_bootstrap_code (context + layout + skills).
 
 Long files are trimmed to a budget; pass full=true for everything verbatim.`, {
                 full: z.boolean().optional().default(false).describe('Return memory files verbatim instead of trimming them to a budget'),

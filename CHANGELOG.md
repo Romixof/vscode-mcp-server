@@ -4,6 +4,15 @@ All notable changes to the "vscode-mcp-server" extension will be documented in t
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.20.50] - 2026-12-03
+### Changed
+
+- The tool description and the agent guide (v28) ask for one bootstrap per conversation, only when the task needs saved state. They asked for one on every user message.
+
+### Fixed
+
+- `search_workspace_code` accepts a path that starts with the name of the open folder itself.
+
 ## [0.20.49] - 2026-12-03
 ### Fixed
 

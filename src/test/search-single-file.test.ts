@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -55,6 +55,13 @@ suite('search_workspace_code on a file path', () => {
                 assert.ok(/target one/.test(text) && /target two/.test(text), `both lines must be found: ${text}`);
                 assert.ok(!/target three/.test(text), 'only the named file may be searched');
                 assert.ok(!/target python/.test(text), 'only the named file may be searched');
+        });
+
+        test('a path that starts with the open folder name is searched', async () => {
+                const name = basename(root);
+                assert.ok(/target three/.test(await search(root, { pattern: 'target', path: `${name}/sub` })));
+                assert.ok(/target one/.test(await search(root, { pattern: 'target', path: name })));
+                assert.ok(/does not exist/.test(await search(root, { pattern: 'target', path: 'missing/sub' })));
         });
 
         test('a glob cannot hide the file the caller named', async () => {
