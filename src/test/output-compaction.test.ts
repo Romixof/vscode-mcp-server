@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { compactCommandOutput } from '../utils/token-efficiency';
 
-const FOLDABLE = Array.from({ length: 2000 }, (_, i) => `distinct output line ${i}`).join('\n');
+const FOLDABLE = Array.from({ length: 700 }, (_, i) => `distinct output line ${i}`).join('\n');
 
 function pairFoldedAndUnfolded(command: string, output: string): { single: string; chained: string } {
         return {
@@ -64,6 +64,15 @@ suite('output compaction', () => {
                 const result = compactCommandOutput('python a.py', 'line\n'.repeat(10));
                 assert.ok(result.text.length < 50, 'ten identical lines must fold');
                 assert.ok(/×10 repeat/.test(result.text), `the fold must state the count: ${result.text}`);
+        });
+
+        test('a huge chained output is capped, keeping its start and end', () => {
+                const output = `START${'x'.repeat(60000)}END`;
+                const result = compactCommandOutput('cat a && cat b', output);
+                assert.ok(result.text.length < 20200, `${result.text.length} chars is not capped`);
+                assert.ok(result.text.startsWith('START') && result.text.endsWith('END'));
+                assert.notStrictEqual(result.strategy, 'skipped', 'callers must store the original and give its handle');
+                assert.ok(compactCommandOutput('cat a', output).text.length < 20200);
         });
 
         test('a tiny output is returned as-is', () => {

@@ -1,11 +1,12 @@
 import * as assert from 'assert';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { buildLaunchCommand, sensitiveReason, registerBrowserTools, launchEnvironment, resolveBrowserAlias, storeShot, getShot, notePublicOrigin, BrowserSettings, DEFAULT_BROWSER_PACKAGE } from '../tools/browser-tools';
+import { overlayPlan, OVERLAY_FN } from '../tools/browser-tools';
 import { scopeAllows, PRESETS } from '../auth/scopes';
 
 const BASE: BrowserSettings = {
         command: '', packageSpec: DEFAULT_BROWSER_PACKAGE, extraArgs: [], headless: false, profile: 'dedicated', userDataDir: '', hideAutomationBanner: true,
-        browserUrl: '', executablePath: '', confirm: 'sensitive', allowFileUrls: false, idleTimeoutMinutes: 30
+        browserUrl: '', executablePath: '', confirm: 'sensitive', allowFileUrls: false, idleTimeoutMinutes: 30, showActivity: true, activityLabel: 'Controlled by VSCodium MCP Server', bringToFront: true
 };
 
 suite('browser tools (Chrome DevTools MCP bridge)', () => {
@@ -102,5 +103,20 @@ suite('browser tools (Chrome DevTools MCP bridge)', () => {
                         assert.ok(scopeAllows(PRESETS.full, n), `${n} must be reachable with a full key`);
                         assert.ok(!scopeAllows(PRESETS.standard, n), `${n} must not be reachable with a standard key`);
                 }
+        });
+        test('activity overlay: cursor gestures for element actions, hidden for screenshots, redrawn after navigation', () => {
+                assert.deepStrictEqual(overlayPlan('click', { uid: '1_5' }), { op: 'click', uid: '1_5' });
+                assert.deepStrictEqual(overlayPlan('fill', { uid: '1_4', value: 'x' }), { op: 'point', uid: '1_4' });
+                assert.deepStrictEqual(overlayPlan('fill_form', { elements: [{ uid: '2_1', value: 'a' }] }), { op: 'point', uid: '2_1' });
+                assert.strictEqual(overlayPlan('take_screenshot', {}).op, 'screenshot');
+                assert.deepStrictEqual(overlayPlan('navigate_page', { type: 'url', url: 'https://a.b' }), { op: 'show', after: true });
+                assert.strictEqual(overlayPlan('list_pages', {}).op, 'none');
+        });
+
+        test('the overlay never intercepts input and stays out of the accessibility tree', () => {
+                assert.ok(OVERLAY_FN.includes("setAttribute('aria-hidden', 'true')"));
+                assert.ok(OVERLAY_FN.includes('pointer-events:none'));
+                assert.ok(OVERLAY_FN.includes("attachShadow({ mode: 'closed' })"));
+                assert.doesNotThrow(() => new Function(`return (${OVERLAY_FN});`), 'the page function must parse');
         });
 });

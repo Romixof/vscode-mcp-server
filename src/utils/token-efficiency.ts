@@ -7,6 +7,8 @@ const MAX_TOTAL_LINES = 500;
 const HEAD_LINES = 350;
 const TAIL_LINES = 150;
 const WORTHWHILE_RATIO = 0.85;
+const HEAD_CHARS = 12000;
+const TAIL_CHARS = 8000;
 
 export interface RecallEntry {
     handle: string;
@@ -192,7 +194,18 @@ function categorize(command: string): string {
 
 const STATEMENT_SEPARATOR = /&&|\|\||;/;
 
+// The line filters skip chained commands, so the size cap is applied to every result
 export function compactCommandOutput(command: string, output: string): CompactionResult {
+    const result = compactByCategory(command, output);
+    const dropped = result.text.length - HEAD_CHARS - TAIL_CHARS;
+    if (dropped <= 0) {
+        return result;
+    }
+    const text = `${result.text.slice(0, HEAD_CHARS)}\n…[${dropped} chars dropped — use retrieve_output_code for the full original]\n${result.text.slice(-TAIL_CHARS)}`;
+    return { ...result, text, compactChars: text.length, strategy: `${result.strategy}+size-cap` };
+}
+
+function compactByCategory(command: string, output: string): CompactionResult {
     if (STATEMENT_SEPARATOR.test(command)) {
         return { text: output, originalChars: output.length, compactChars: output.length, strategy: 'skipped:chained' };
     }

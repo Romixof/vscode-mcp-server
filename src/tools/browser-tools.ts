@@ -46,6 +46,9 @@ export interface BrowserSettings {
         confirm: ConfirmMode;
         allowFileUrls: boolean;
         idleTimeoutMinutes: number;
+        showActivity: boolean;
+        activityLabel: string;
+        bringToFront: boolean;
 }
 
 export function readBrowserSettings(): BrowserSettings {
@@ -77,7 +80,10 @@ export function readBrowserSettings(): BrowserSettings {
                 executablePath: get<string>('browser.executablePath', '').trim(),
                 confirm: (confirm === 'actions' || confirm === 'off') ? confirm : 'sensitive',
                 allowFileUrls: get<boolean>('browser.allowFileUrls', false),
-                idleTimeoutMinutes: Math.max(0, get<number>('browser.idleTimeoutMinutes', 30))
+                idleTimeoutMinutes: Math.max(0, get<number>('browser.idleTimeoutMinutes', 30)),
+                showActivity: get<boolean>('browser.showActivity', true),
+                activityLabel: (get<string>('browser.activityLabel', '') || 'Controlled by VSCodium MCP Server').slice(0, 80),
+                bringToFront: get<boolean>('browser.bringToFront', true)
         };
 }
 
@@ -175,6 +181,106 @@ export function sensitiveReason(tool: string, args: Record<string, unknown>, mod
         return undefined;
 }
 
+/**
+ * Activity overlay drawn inside the page so the user sees what the agent
+ * does: a glowing frame and a "Controlled by ..." pill while it works, and a
+ * cursor that glides to each element before a click or a fill. It lives in a
+ * closed shadow root on an aria-hidden host with pointer-events:none, so it
+ * never takes clicks and stays out of the accessibility snapshot; it is
+ * hidden for screenshots. Runs through evaluate_script directly (not the
+ * confirmation path): the script is ours, not the client's.
+ */
+export const OVERLAY_FN = `(cmd, el) => {
+  const KEY = '__vscodiumMcpOverlay';
+  let o = window[KEY];
+  if (!o || !o.host.isConnected) {
+    const host = document.createElement('vscodium-mcp-overlay');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;display:block;';
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<style>'
+      // Colours from the extension logo: teal #0f9a80 on navy #27333f.
+      + '.glow{position:fixed;inset:6px;border-radius:18px;opacity:0;transition:opacity .35s;animation:breathe 2.2s ease-in-out infinite}'
+      + '@keyframes breathe{0%,100%{box-shadow:0 0 10px 1px rgba(15,154,128,.45),inset 0 0 14px rgba(15,154,128,.30)}50%{box-shadow:0 0 26px 5px rgba(15,154,128,.70),inset 0 0 40px rgba(15,154,128,.50)}}'
+      + '.frame{position:fixed;inset:6px;border-radius:18px;padding:3px;overflow:hidden;opacity:0;transition:opacity .35s;'
+      + '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}'
+      + '.spin{position:absolute;left:50%;top:50%;width:300vmax;height:300vmax;margin:-150vmax 0 0 -150vmax;'
+      + 'background:conic-gradient(from 0deg,#0f9a80,#2fcfae,#0f9a80 25%,rgba(15,154,128,.25) 45%,#0f9a80 60%,#5fe0c4 75%,#0f9a80);animation:spin 3.2s linear infinite}'
+      + '@keyframes spin{to{transform:rotate(360deg)}}'
+      + '.pill{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);font:600 12px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;color:#eafff9;background:rgba(39,51,63,.94);border:1px solid rgba(15,154,128,.75);padding:8px 14px 8px 28px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.3),0 0 12px rgba(15,154,128,.35);opacity:0;transition:opacity .35s;white-space:nowrap}'
+      + '.pill:before{content:"";position:absolute;left:11px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#0f9a80;box-shadow:0 0 8px #0f9a80;animation:blink 1s ease-in-out infinite}'
+      + '@keyframes blink{50%{opacity:.25}}'
+      + '.cursor{position:fixed;left:0;top:0;width:24px;height:24px;opacity:0;transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .3s;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)) drop-shadow(0 0 4px rgba(15,154,128,.6))}'
+      + '.on .glow,.on .frame,.on .pill,.on .cursor{opacity:1}'
+      + '.target{position:fixed;border:2px solid #0f9a80;border-radius:8px;background:rgba(15,154,128,.14);box-shadow:0 0 12px rgba(15,154,128,.55);opacity:0;transition:opacity .3s}'
+      + '.ring{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #0f9a80;border-radius:50%;opacity:0}'
+      + '.ring.go{animation:ring .55s ease-out}'
+      + '@keyframes ring{from{opacity:1;transform:scale(.25)}to{opacity:0;transform:scale(1.7)}}'
+      + '@media (prefers-reduced-motion:reduce){.spin,.glow,.pill:before{animation:none}}'
+      + '.hidden{display:none}</style>'
+      + '<div class="wrap"><div class="glow"></div><div class="frame"><div class="spin"></div></div><div class="target"></div><div class="ring"></div>'
+      + '<svg class="cursor" viewBox="0 0 24 24"><path d="M4 2.5l15 7.2-6.6 1.9-3 6.4z" fill="#0f9a80" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+      + '<div class="pill"></div></div>';
+    (document.documentElement || document.body).appendChild(host);
+    const q = (sel) => root.querySelector(sel);
+    o = window[KEY] = { host, wrap: q('.wrap'), cursor: q('.cursor'), ring: q('.ring'), target: q('.target'), pill: q('.pill'), timer: 0, x: cmd.fromX, y: cmd.fromY };
+    if (typeof cmd.fromX === 'number') {
+      o.cursor.style.transition = 'none';
+      o.cursor.style.transform = 'translate(' + (cmd.fromX - 4) + 'px,' + (cmd.fromY - 2) + 'px)';
+      void o.cursor.getBoundingClientRect();
+      o.cursor.style.transition = '';
+    }
+  }
+  const { wrap, cursor, ring, target, pill } = o;
+  if (cmd.op === 'hide') { wrap.classList.add('hidden'); return ''; }
+  if (cmd.op === 'unhide') { wrap.classList.remove('hidden'); return ''; }
+  wrap.classList.remove('hidden');
+  wrap.classList.add('on');
+  pill.textContent = cmd.label || 'Controlled by VSCodium MCP Server';
+  clearTimeout(o.timer);
+  o.timer = setTimeout(() => wrap.classList.remove('on'), cmd.linger || 8000);
+  let x = typeof o.x === 'number' ? o.x : innerWidth / 2;
+  let y = typeof o.y === 'number' ? o.y : innerHeight / 2;
+  if (el && el.getBoundingClientRect) {
+    const before = el.getBoundingClientRect();
+    if (before.top < 0 || before.bottom > innerHeight || before.left < 0 || before.right > innerWidth) {
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+    }
+    const r = el.getBoundingClientRect();
+    x = r.left + r.width / 2;
+    y = r.top + r.height / 2;
+    Object.assign(target.style, { left: (r.left - 4) + 'px', top: (r.top - 4) + 'px', width: (r.width + 8) + 'px', height: (r.height + 8) + 'px', opacity: '1' });
+    setTimeout(() => { target.style.opacity = '0'; }, 1100);
+  }
+  o.x = x; o.y = y;
+  cursor.style.transform = 'translate(' + (x - 4) + 'px,' + (y - 2) + 'px)';
+  if (cmd.op === 'click') {
+    setTimeout(() => {
+      ring.style.left = x + 'px'; ring.style.top = y + 'px';
+      ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+    }, 480);
+  }
+  return JSON.stringify({ x: Math.round(x), y: Math.round(y) });
+}`;
+
+/** Which overlay gesture a tool call gets, and which arg names the element. */
+export function overlayPlan(tool: string, args: Record<string, unknown>): { op: 'click' | 'point' | 'show' | 'screenshot' | 'none'; uid?: string; after?: boolean } {
+        const uidArg = (k: string): string | undefined => (typeof args[k] === 'string' ? args[k] as string : undefined);
+        switch (tool) {
+                case 'click': return { op: 'click', uid: uidArg('uid') };
+                case 'hover': case 'fill': case 'upload_file': return { op: 'point', uid: uidArg('uid') };
+                case 'drag': return { op: 'point', uid: uidArg('from_uid') };
+                case 'fill_form': {
+                        const first = Array.isArray(args.elements) ? (args.elements[0] as { uid?: unknown } | undefined) : undefined;
+                        return { op: 'point', uid: typeof first?.uid === 'string' ? first.uid : undefined };
+                }
+                case 'take_screenshot': return { op: 'screenshot' };
+                case 'navigate_page': case 'new_page': case 'select_page': case 'close_page': return { op: 'show', after: true };
+                case 'list_pages': return { op: 'none' };
+                default: return { op: 'show' };
+        }
+}
+
 class BrowserBridge {
         private client?: Client;
         private connecting?: Promise<Client>;
@@ -182,6 +288,8 @@ class BrowserBridge {
         private sessionAllowed = new Set<string>();
         private idleTimer?: NodeJS.Timeout;
         private stderrTail: string[] = [];
+        private cursor?: { x: number; y: number };
+        private broughtToFront = false;
 
         isRunning(): boolean {
                 return !!this.client;
@@ -280,6 +388,45 @@ class BrowserBridge {
                 }
         }
 
+        private async overlay(client: Client, cmd: Record<string, unknown>, uid?: string): Promise<void> {
+                const payload = { ...cmd, label: readBrowserSettings().activityLabel, ...(this.cursor ? { fromX: this.cursor.x, fromY: this.cursor.y } : {}) };
+                try {
+                        const res = await client.callTool({
+                                name: 'evaluate_script',
+                                arguments: {
+                                        function: `(el) => (${OVERLAY_FN})(${JSON.stringify(payload)}, el)`,
+                                        ...(uid ? { args: [uid] } : {}),
+                                        waitForStableDom: false
+                                }
+                        }, undefined, { timeout: 5000 }) as CallToolResult;
+                        const text = (res.content ?? []).map(c => (c.type === 'text' ? c.text : '')).join('');
+                        const m = text.match(/\{\\?"x\\?":\s*(-?\d+),\s*\\?"y\\?":\s*(-?\d+)\}/);
+                        if (m) { this.cursor = { x: Number(m[1]), y: Number(m[2]) }; }
+                } catch {
+                        // Decoration only: a page that refuses scripts still gets the action.
+                }
+        }
+
+        /**
+         * Raises the Chrome window once per browser start, so the activity is
+         * not hidden behind VS Code. Best effort: Windows may still refuse to
+         * steal focus and flash the taskbar button instead.
+         */
+        private async bringToFront(client: Client): Promise<void> {
+                if (this.broughtToFront || !readBrowserSettings().bringToFront) { return; }
+                this.broughtToFront = true;
+                try {
+                        const listed = await client.callTool({ name: 'list_pages', arguments: {} }, undefined, { timeout: 5000 }) as CallToolResult;
+                        const text = (listed.content ?? []).map(c => (c.type === 'text' ? c.text : '')).join('\n');
+                        const m = text.match(/^(\d+):.*\[selected\]/m);
+                        if (m) {
+                                await client.callTool({ name: 'select_page', arguments: { pageId: Number(m[1]), bringToFront: true } }, undefined, { timeout: 5000 });
+                        }
+                } catch {
+                        // cosmetic
+                }
+        }
+
         async call(tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
                 if (readAuthConfig().mode === 'none') {
                         return errorResult('Browser tools are disabled while vscode-mcp-server.auth.mode is "none". Use api-key, oauth or a token mode first.');
@@ -304,11 +451,28 @@ class BrowserBridge {
                         }
                 }
                 this.touch();
+                const plan = settings.showActivity ? overlayPlan(tool, args) : { op: 'none' as const };
+                if (plan.op === 'click' || plan.op === 'point') {
+                        await this.overlay(client, { op: plan.op }, plan.uid);
+                        // Let the cursor finish its glide so the user sees where it goes.
+                        await new Promise(resolve => setTimeout(resolve, plan.op === 'click' ? 560 : 420));
+                } else if (plan.op === 'screenshot') {
+                        await this.overlay(client, { op: 'hide' });
+                } else if (plan.op === 'show' && !plan.after) {
+                        await this.overlay(client, { op: 'show' });
+                }
                 try {
                         const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS });
                         return result as CallToolResult;
                 } catch (error) {
                         return errorResult(`${tool} failed: ${error instanceof Error ? error.message : String(error)}`);
+                } finally {
+                        if (plan.op === 'screenshot') {
+                                await this.overlay(client, { op: 'unhide' });
+                        } else if (plan.after) {
+                                await this.bringToFront(client);
+                                await this.overlay(client, { op: 'show' });
+                        }
                 }
         }
 
@@ -318,6 +482,8 @@ class BrowserBridge {
                 this.client = undefined;
                 this.upstreamTools.clear();
                 this.sessionAllowed.clear();
+                this.cursor = undefined;
+                this.broughtToFront = false;
                 if (!client) { return false; }
                 try { await client.close(); } catch { /* process already gone */ }
                 logger.info('[browser] stopped');

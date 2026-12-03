@@ -13,6 +13,8 @@ export interface ReadRecord {
 export type ReadCache = Map<string, ReadRecord>;
 
 const CACHE_LIMIT = 256;
+// Clients such as Mammouth drop tool results between user messages: an older read is no longer in context
+const REPEAT_WINDOW_MS = 2 * 60 * 1000;
 
 export function fileFingerprint(stat: FileStatLike): string {
         return `${stat.size}:${stat.mtime}`;
@@ -51,6 +53,11 @@ function clockLabel(at: Date): string {
         return `${hh}:${mm}`;
 }
 
+function recentRead(cache: ReadCache, key: string): ReadRecord | undefined {
+        const record = cache.get(key);
+        return record && Date.now() - record.at.getTime() < REPEAT_WINDOW_MS ? record : undefined;
+}
+
 function sectionKey(key: string, startLine: number, endLine: number): string {
         return `${key}#${startLine}:${endLine}`;
 }
@@ -62,7 +69,7 @@ export function unchangedReadNotice(
         startLine: number,
         endLine: number
 ): string | null {
-        const whole = cache.get(key);
+        const whole = recentRead(cache, key);
         const knownLines = whole && whole.fingerprint === fingerprint ? whole.lines : undefined;
         const asksForEverything = startLine <= 1
                 && (endLine < 0 || (knownLines !== undefined && knownLines > 0 && endLine >= knownLines));
@@ -73,17 +80,17 @@ export function unchangedReadNotice(
                         savings.chars += whole.chars;
                         return [
                                 `Unchanged since ${clockLabel(whole.at)} — ${whole.chars} characters in ${whole.lines} lines, already in your context.`,
-                                `Not repeating it. startLine 1 with any endLine from ${whole.lines} upward is this same full read and is refused too; ask for the section you need, or delete this file from your working set.`
+                                `Not repeating it. startLine 1 with any endLine from ${whole.lines} upward is this same full read and is refused too; ask for the section you need. If you no longer have the content, ask again and it will be sent.`
                         ].join(' ');
                 }
                 return null;
         }
 
-        const section = cache.get(sectionKey(key, startLine, endLine));
+        const section = recentRead(cache, sectionKey(key, startLine, endLine));
         if (section && section.fingerprint === fingerprint) {
                 savings.refused += 1;
                 savings.chars += section.chars;
-                return `Unchanged since ${clockLabel(section.at)} — lines ${startLine > 0 ? startLine : 1}${endLine > 0 ? ` to ${endLine}` : ''}, ${section.chars} characters, already in your context. Not repeating it.`;
+                return `Unchanged since ${clockLabel(section.at)} — lines ${startLine > 0 ? startLine : 1}${endLine > 0 ? ` to ${endLine}` : ''}, ${section.chars} characters, already in your context. Not repeating it. If you no longer have the content, ask again and it will be sent.`;
         }
 
         return null;

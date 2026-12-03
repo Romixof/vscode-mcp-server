@@ -33,9 +33,9 @@ suite('list listing carries size and date', () => {
 });
 
 suite('read cache detects unchanged files', () => {
-        function cached(chars: number, lines: number, fingerprint = 'fp1'): ReadCache {
+        function cached(chars: number, lines: number, fingerprint = 'fp1', at = new Date()): ReadCache {
                 const cache = recentReads();
-                cache.set('a.md', { fingerprint, at: new Date('2026-09-25T01:09:00Z'), chars, lines });
+                cache.set('a.md', { fingerprint, at, chars, lines });
                 return cache;
         }
 
@@ -64,6 +64,11 @@ suite('read cache detects unchanged files', () => {
                 const cache = cached(3840, 120);
                 assert.strictEqual(unchangedReadNotice('a.md', 'fp1', cache, 120, 130), null, 'a line range must still return content');
                 assert.strictEqual(unchangedReadNotice('a.md', 'fp1', cache, -1, 50), null, 'a partial read must still return content');
+        });
+
+        test('an old read is served again: the client may have dropped it', () => {
+                const old = new Date(Date.now() - 3 * 60 * 1000);
+                assert.strictEqual(unchangedReadNotice('a.md', 'fp1', cached(3840, 120, 'fp1', old), -1, -1), null);
         });
 
         test('a changed file is never short-circuited', () => {

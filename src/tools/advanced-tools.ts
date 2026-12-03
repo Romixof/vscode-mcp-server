@@ -26,7 +26,7 @@ import {
         tailLog
 } from '../utils/workspace-state';
 
-export const EXTENSION_ID = 'Romixo.vscode-mcp-server';
+export const EXTENSION_ID = 'Romixo.vscodium-mcp-server';
 
 interface ExtensionSummary {
         id: string;

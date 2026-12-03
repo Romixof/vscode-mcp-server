@@ -34,3 +34,8 @@ Task histoire*.txt
 CLAUDE.md
 AGENTS.md
 eslint.config.mjs
+mammouth-test*/**
+**/.claude
+*.patch
+.env*
+media/logo.*

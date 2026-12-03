@@ -1,16 +1,34 @@
 {
-  "name": "vscode-mcp-server",
-  "icon": "media/logo.png",
+  "name": "vscodium-mcp-server",
+  "icon": "media/icon-256.png",
   "displayName": "VSCodium MCP Server",
   "description": "Turn VS Code into an MCP server — file ops, symbols, diagnostics, tests, and persistent memory for AI coding assistants.",
-  "version": "0.20.47",
+  "version": "0.20.49",
   "repository": "https://github.com/Romixof/vscode-mcp-server",
   "publisher": "Romixo",
   "license": "MIT",
+  "homepage": "https://github.com/Romixof/vscode-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/Romixof/vscode-mcp-server/issues"
+  },
+  "pricing": "Free",
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "mcp server",
+    "vscodium",
+    "agent",
+    "ai",
+    "tools",
+    "llm",
+    "automation",
+    "browser"
+  ],
   "engines": {
     "vscode": "^1.99.0"
   },
   "categories": [
+    "AI",
     "Other"
   ],
   "activationEvents": [
@@ -91,7 +109,11 @@
         },
         "vscode-mcp-server.toolListing": {
           "type": "string",
-          "enum": ["full", "unlockOnFirstCall", "bootstrapOnly"],
+          "enum": [
+            "full",
+            "unlockOnFirstCall",
+            "bootstrapOnly"
+          ],
           "enumDescriptions": [
             "Every tool is listed, as before the twilight gate.",
             "Only session_bootstrap_code is listed at first; its first call unlocks the full list and notifies the client.",
@@ -135,7 +157,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Extra absolute paths allowed when sandbox.mode is 'workspace' (e.g. D:\\Mammouth\\docs). Symlinks pointing outside are still refused."
+          "description": "Extra absolute paths allowed when sandbox.mode is 'workspace' (e.g. C:\\path\\to\\docs). Symlinks pointing outside are still refused."
         },
         "vscode-mcp-server.browser.confirm": {
           "scope": "machine",
@@ -363,11 +385,11 @@
       },
       {
         "command": "vscode-mcp-server.showServerInfo",
-        "title": "Show MCP Server Information"
+        "title": "MCP Server: Show Server Information"
       },
       {
         "command": "vscode-mcp-server.toggleServer",
-        "title": "Toggle MCP Server"
+        "title": "MCP Server: Toggle Server"
       },
       {
         "command": "vscode-mcp-server.copyAuthToken",
@@ -393,7 +415,15 @@
         "command": "vscode-mcp-server.closeBrowser",
         "title": "MCP Server: Close Browser"
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "vscode-mcp-server.helloWorld",
+          "when": "false"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

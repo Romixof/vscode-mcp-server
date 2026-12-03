@@ -415,7 +415,7 @@ Images: .png/.jpg/.gif/.webp/.bmp come back as a picture with pixel size and tok
 
 A PDF, .docx or .zip is binary and refused: a PDF is read by ocr_pdf_code (text) or render_pdf_pages_code (page images).
 
-Re-reading: a file already in context comes back as a one-line notice, never a second copy.
+Re-reading: a file read in the last 2 minutes comes back as a one-line notice. Ask again if you no longer have it.
 
 No opener tool? get_agent_instructions_code returns the full guide.`,
         {
@@ -444,6 +444,8 @@ No opener tool? get_agent_instructions_code returns the full guide.`,
                 if (fingerprint) {
                     const notice = unchangedReadNotice(cacheKey, fingerprint, readCache, startLine, endLine);
                     if (notice) {
+                        // A second request after this refusal means the content is gone from the client: serve it
+                        readCache.clear();
                         const saved = repeatSavings();
                         trafficWriteLine(`read_file_code repeat refused path="${path}" startLine=${startLine} endLine=${endLine} — ${saved.refused} refused this session, ${saved.chars} characters not re-sent`);
                         return { content: [{ type: 'text', text: notice }] };

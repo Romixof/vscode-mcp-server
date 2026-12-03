@@ -562,6 +562,9 @@ cwd defaults to the workspace root.`,
 
                 const { output, exitCode } = await executeShellCommand(activeTerminal, guardedCommand, fullCwd, effectiveTimeout);
 
+                // The client wrote the command: echoing a long one in full would bill it twice
+                const echo = command.length > 300 ? `${command.slice(0, 300)}…` : command;
+
                 if (outputMode === 'compact') {
                     const compaction = compactCommandOutput(command, output);
                     if (compaction.strategy !== 'skipped') {
@@ -570,7 +573,7 @@ cwd defaults to the workspace root.`,
                             content: [
                                 {
                                     type: 'text',
-                                    text: `${clampNotice}Command: ${command}\nExit code: ${exitCode}\n\nOutput (compacted):\n${compaction.text}\n\n${formatCompactionNotice(compaction, handle)}`
+                                    text: `${clampNotice}Command: ${echo}\nExit code: ${exitCode}\n\nOutput (compacted):\n${compaction.text}\n\n${formatCompactionNotice(compaction, handle)}`
                                 }
                             ]
                         };
@@ -582,7 +585,7 @@ cwd defaults to the workspace root.`,
                     content: [
                         {
                             type: 'text',
-                            text: `${clampNotice}Command: ${command}\nExit code: ${exitCode}\n\nOutput:\n${output}`
+                            text: `${clampNotice}Command: ${echo}\nExit code: ${exitCode}\n\nOutput:\n${output}`
                         }
                     ]
                 };

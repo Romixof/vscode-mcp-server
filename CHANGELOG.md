@@ -4,6 +4,21 @@ All notable changes to the "vscode-mcp-server" extension will be documented in t
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.20.49] - 2026-12-03
+### Fixed
+
+- `read_file_code` refused a file it had sent once, with no expiry and across conversations, even when the client no longer had the content. It now refuses only repeats within 2 minutes, and sends the file if it is asked for again.
+- Chained shell commands (`&&`, `;`, `||`) had no output limit. Every compacted output now stops at about 20,000 characters, with a `retrieve_output_code` handle for the rest.
+
+### Changed
+
+- Shell results echo at most 300 characters of the command.
+
+## [0.20.48] - 2026-11-28
+### Security
+
+- Security hardening and dependency updates.
+
 ## [0.20.47] - 2026-11-02
 ### Added
 
@@ -22,6 +37,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ### Security
 
 - zod upgraded from 3 to 4 (fixes a high-severity memory exhaustion advisory, GHSA-mrhx-c7xc-m3w5). Tool schemas sent to MCP clients are unchanged, and the bootstrap relay still repairs guessed argument names. Validation errors now read "Invalid input: expected string, received number" instead of "Expected string, received number".
+
+## [0.20.44] - 2026-11-01
+### Changed
+
+- Extension id is now `Romixo.vscodium-mcp-server` (the old name is taken on the Marketplace). Settings and commands keep their `vscode-mcp-server.` prefix. The new id starts with empty extension storage, so a new API key is generated: update it in your MCP client.
+- Dependency security updates (express and transitive packages).
+- Marketplace and Open VSX listing: 256 px icon, keywords, AI category, homepage and issue links. The leftover "Hello World" command is hidden from the Command Palette.
 
 ## [0.20.43] - 2026-11-01
 ### Fixed
@@ -538,7 +560,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [0.19.7] - 2026-09-10
 ### Changed
-- `/mcp` request log no longer prints "MCP request from unknown" for clients that don't send the `x-mcp-client-name` header: the log now falls back to the MCP `initialize` `clientInfo.name` (taken from the JSON-RPC body), then to the User-Agent's first token, and always appends the client IP — e.g. `MCP request from mammouth-connector @ 100.94.96.66`. Clients that want a stable, explicit name in the logs can send an `X-MCP-Client-Name: <name>` header (already allowed through CORS).
+- `/mcp` request log no longer prints "MCP request from unknown" for clients that don't send the `x-mcp-client-name` header: the log now falls back to the MCP `initialize` `clientInfo.name` (taken from the JSON-RPC body), then to the User-Agent's first token, and always appends the client IP — e.g. `MCP request from mammouth-connector @ 100.64.0.10`. Clients that want a stable, explicit name in the logs can send an `X-MCP-Client-Name: <name>` header (already allowed through CORS).
 
 ## [0.19.6] - 2026-09-10
 ### Fixed
